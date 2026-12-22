@@ -1,0 +1,85 @@
+import MigratorCore
+import SwiftUI
+
+/// Step 2: where the items go, what to skip, and how to match originals.
+struct DestinationView: View {
+    @Environment(MigrationModel.self) private var model
+
+    var body: some View {
+        @Bindable var model = model
+        Form {
+            if let source = model.source {
+                Section("Moving from") {
+                    AlbumRow(album: source)
+                }
+            }
+
+            Section {
+                Picker("Destination", selection: $model.destinationChoice) {
+                    Text("New album in my library").tag(DestinationChoice.newLibraryAlbum)
+                    if !model.libraryAlbums.isEmpty {
+                        Section("My albums") {
+                            ForEach(model.libraryAlbums) { album in
+                                Text(album.title).tag(DestinationChoice.existing(album))
+                            }
+                        }
+                    }
+                    if !model.writableSharedAlbums.isEmpty {
+                        Section("Shared albums that accept apps") {
+                            ForEach(model.writableSharedAlbums.filter { $0.id != model.source?.id }) { album in
+                                Text(album.title).tag(DestinationChoice.existing(album))
+                            }
+                        }
+                    }
+                }
+                if model.destinationChoice == .newLibraryAlbum {
+                    TextField("Album name", text: $model.newAlbumTitle)
+                }
+            } header: {
+                Text("Put the photos in")
+            } footer: {
+                if model.destinationNeedsPhotosStep {
+                    Text("Photos doesn't let apps create shared albums or add to them. The app gathers everything, at the best quality it can find, in an album in your library. Then you add that album's items to your new shared album in Photos with Share > Add to Shared Album, which uploads them at full resolution.")
+                } else {
+                    Text("Items go straight into this shared album.")
+                }
+            }
+
+            Section {
+                Picker("Check for duplicates in", selection: $model.duplicateCheckAlbum) {
+                    Text("Don't check").tag(AlbumInfo?.none)
+                    ForEach(model.sharedAlbums.filter { $0.id != model.source?.id }) { album in
+                        Text(album.title).tag(AlbumInfo?.some(album))
+                    }
+                }
+            } header: {
+                Text("New shared album")
+            } footer: {
+                Text("Pick the new shared album here so photos that are already in it are skipped. If you haven't made it yet, create it in Photos first (Shared Albums > Add, with Make Album Temporary off).")
+            }
+
+            Section {
+                Toggle("Use originals from my library", isOn: $model.options.preferOriginals)
+                Toggle("Allow wider date matching", isOn: $model.useRelaxedDates)
+                    .disabled(!model.options.preferOriginals)
+                Toggle("Copy items I don't have the original of", isOn: $model.options.copyWhenNoOriginal)
+                Toggle("Include videos", isOn: $model.options.includeVideos)
+            } header: {
+                Text("Quality")
+            } footer: {
+                Text("Old shared albums only hold reduced copies: photos up to 2048 pixels and videos up to 720p. Photos that are also in your own library, such as ones you took or saved, can be matched to their full-resolution originals. Items other people added can only be copied at the shared size. Wider date matching helps when dates were edited or photos were imported, and finds more possible matches to review.")
+            }
+        }
+        .formStyle(.grouped)
+        .navigationTitle("Destination")
+        .toolbar {
+            ToolbarItem(placement: .confirmationAction) {
+                Button("Scan") {
+                    model.scan()
+                    model.path.append(.plan)
+                }
+                .disabled(model.source == nil || (model.destinationChoice == .newLibraryAlbum && model.newAlbumTitle.trimmingCharacters(in: .whitespaces).isEmpty))
+            }
+        }
+    }
+}

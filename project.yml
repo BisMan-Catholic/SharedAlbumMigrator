@@ -1,0 +1,124 @@
+name: SharedAlbumMigrator
+
+# ── Set these before generating ──────────────────────────────────────────────
+# DEVELOPMENT_TEAM stays YOUR_TEAM_ID in git: set your own in Xcode, and CI
+# passes the real one from the APPLE_TEAM_ID organization secret. The version
+# lives in MARKETING_VERSION (bumped in the release commit); CI sets
+# CURRENT_PROJECT_VERSION to the workflow run number.
+settings:
+  base:
+    DEVELOPMENT_TEAM: "YOUR_TEAM_ID"
+    APP_BUNDLE_ID: com.bismancatholic.sharedalbummigrator
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    SWIFT_VERSION: "5.0"
+    SWIFT_STRICT_CONCURRENCY: minimal
+    CODE_SIGN_STYLE: Automatic
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+
+options:
+  deploymentTarget:
+    iOS: "27.0"
+    macOS: "27.0"
+  createIntermediateGroups: true
+
+packages:
+  MigratorCore:
+    path: Packages/MigratorCore
+
+schemes:
+  SharedAlbumMigrator:
+    build:
+      targets:
+        SharedAlbumMigrator: all
+    run:
+      config: Debug
+    test:
+      config: Debug
+      targets:
+        - SharedAlbumMigratorTests
+    archive:
+      config: Release
+  SharedAlbumMigratorMac:
+    build:
+      targets:
+        SharedAlbumMigratorMac: all
+    run:
+      config: Debug
+    archive:
+      config: Release
+
+targets:
+  # iPhone and iPad.
+  SharedAlbumMigrator:
+    type: application
+    platform: iOS
+    sources:
+      - App
+      - path: Resources/PrivacyInfo.xcprivacy
+        buildPhase: resources
+      - path: Resources/Assets.xcassets
+    dependencies:
+      - package: MigratorCore
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(APP_BUNDLE_ID)
+        PRODUCT_NAME: Shared Album Migrator
+        PRODUCT_MODULE_NAME: SharedAlbumMigrator
+        TARGETED_DEVICE_FAMILY: "1,2"
+        GENERATE_INFOPLIST_FILE: YES
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        INFOPLIST_KEY_CFBundleDisplayName: Album Migrator
+        INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.photography
+        INFOPLIST_KEY_ITSAppUsesNonExemptEncryption: NO
+        INFOPLIST_KEY_NSPhotoLibraryUsageDescription: Shared Album Migrator reads your shared albums and library to find the best version of each photo to move.
+        INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription: Shared Album Migrator adds the photos it moves to an album in your library.
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
+        INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad: UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight
+        INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone: UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight
+
+  # Mac, from the same sources. One App Store Connect app (universal purchase).
+  SharedAlbumMigratorMac:
+    type: application
+    platform: macOS
+    sources:
+      - App
+      - path: Resources/PrivacyInfo.xcprivacy
+        buildPhase: resources
+      - path: Resources/Assets.xcassets
+    dependencies:
+      - package: MigratorCore
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(APP_BUNDLE_ID)
+        PRODUCT_NAME: Shared Album Migrator
+        PRODUCT_MODULE_NAME: SharedAlbumMigratorMac
+        GENERATE_INFOPLIST_FILE: YES
+        ENABLE_HARDENED_RUNTIME: YES
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        INFOPLIST_KEY_CFBundleDisplayName: Album Migrator
+        INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.photography
+        INFOPLIST_KEY_ITSAppUsesNonExemptEncryption: NO
+        INFOPLIST_KEY_NSPhotoLibraryUsageDescription: Shared Album Migrator reads your shared albums and library to find the best version of each photo to move.
+        INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription: Shared Album Migrator adds the photos it moves to an album in your library.
+    entitlements:
+      path: Mac/SharedAlbumMigratorMac.entitlements
+      properties:
+        com.apple.security.app-sandbox: true
+        com.apple.security.personal-information.photos-library: true
+
+  SharedAlbumMigratorTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - Tests
+    dependencies:
+      # MigratorCore has its own tests (swift test); these cover the app layer.
+      - target: SharedAlbumMigrator
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(APP_BUNDLE_ID).tests
+        GENERATE_INFOPLIST_FILE: YES

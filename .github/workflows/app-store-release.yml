@@ -1,0 +1,34 @@
+name: App Store Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version to release (for example 1.0.0)
+        required: true
+      build:
+        description: Build number from the TestFlight run (blank = latest build for that version)
+        required: false
+      auto_release:
+        description: Release automatically as soon as Apple approves it
+        type: boolean
+        default: false
+      platforms:
+        description: Which versions to submit
+        type: choice
+        default: all
+        options: [all, iOS, macOS]
+
+permissions:
+  contents: read
+
+jobs:
+  submit:
+    uses: BisMan-Catholic/.github/.github/workflows/app-store-release.yml@main
+    with:
+      version: ${{ inputs.version }}
+      build: ${{ inputs.build }}
+      auto_release: ${{ inputs.auto_release }}
+      platforms: "iOS macOS"
+      only: ${{ inputs.platforms }}
+    secrets: inherit

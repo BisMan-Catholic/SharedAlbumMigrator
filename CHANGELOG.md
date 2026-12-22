@@ -1,0 +1,20 @@
+# Changelog
+
+All notable changes to Shared Album Migrator are documented here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
+[Semantic Versioning](https://semver.org/).
+
+## [0.1.0] - 2026-12-22
+
+First release.
+
+### Added
+- Pick an older shared album and move its photos and videos into a new album.
+- Use the full-resolution original from your library when one matches, and mark close calls such as bursts for you to check.
+- Copy items that aren't in your library, keeping their date, location, favorite and Live Photo motion.
+- Skip anything already in the destination or in your new shared album.
+- A report of what moved, what was skipped and what couldn't be moved, ready to share.
+- Steps for the last move into the shared album in Photos.
+- iPhone, iPad and Mac apps.
+
+[0.1.0]: https://github.com/BisMan-Catholic/SharedAlbumMigrator/releases/tag/v0.1.0

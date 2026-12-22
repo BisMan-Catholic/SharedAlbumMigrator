@@ -1,0 +1,25 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    # Wednesdays, to catch new Xcode and SDK releases on the runner.
+    - cron: "17 9 * * 3"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    uses: BisMan-Catholic/.github/.github/workflows/app-build.yml@main
+    with:
+      # The iPhone and iPad app, and the Mac app, built from the same sources.
+      targets: |
+        SharedAlbumMigrator iOS
+        SharedAlbumMigratorMac macOS
+      # Matching, planning and reports, with no PhotoKit, tested on Linux and macOS.
+      swift-packages: Packages/MigratorCore
+      test: true

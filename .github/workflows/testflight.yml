@@ -1,0 +1,29 @@
+name: TestFlight
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Marketing version (blank = the one in project.yml)
+        required: false
+      platforms:
+        description: Which apps to upload
+        type: choice
+        default: all
+        options: [all, iOS, macOS]
+
+permissions:
+  contents: read
+
+jobs:
+  testflight:
+    uses: BisMan-Catholic/.github/.github/workflows/app-testflight.yml@main
+    with:
+      version: ${{ inputs.version }}
+      targets: |
+        SharedAlbumMigrator iOS
+        SharedAlbumMigratorMac macOS
+      only: ${{ inputs.platforms }}
+    secrets: inherit

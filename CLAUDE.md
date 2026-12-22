@@ -26,7 +26,7 @@ anything.
 
 ## Identifiers
 
-Bundle ID `com.bismancatholic.sharedalbummigrator`, shared by the iOS and Mac
+Bundle ID `com.bismanautomations.sharedalbummigrator` (the App ID is registered under this prefix), shared by the iOS and Mac
 apps (universal purchase). No App Group or iCloud container. These can never
 change after the first App Store release.
 

@@ -104,12 +104,12 @@ struct AssetCopier: Sendable {
         guard let primary else { return nil }
 
         do {
-            let primaryURL = directory.appendingPathComponent(Self.safeFilename(primary.originalFilename, fallback: "item"))
+            let primaryURL = directory.appendingPathComponent(Self.safeFilename(primary.filename ?? "", fallback: "item"))
             try await write(primary, to: primaryURL)
 
             var pairedURL: URL?
             if asset.mediaSubtypes.contains(.photoLive), let paired = first([.fullSizePairedVideo, .pairedVideo]) {
-                let url = directory.appendingPathComponent(Self.safeFilename(paired.originalFilename, fallback: "paired.mov"))
+                let url = directory.appendingPathComponent(Self.safeFilename(paired.filename ?? "", fallback: "paired.mov"))
                 do {
                     try await write(paired, to: url)
                     pairedURL = url
@@ -119,7 +119,7 @@ struct AssetCopier: Sendable {
                 }
             }
             return ExportedFiles(primary: primaryURL, primaryType: primaryType, pairedVideo: pairedURL,
-                                 filename: primary.originalFilename, directory: directory)
+                                 filename: primary.filename, directory: directory)
         } catch {
             // Fall back to the rendered version below.
             return nil

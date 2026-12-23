@@ -45,6 +45,7 @@ The shared checks below, plus `swift test --package-path Packages/MigratorCore`.
   `MatchTolerance`) and are covered by its tests. Change both together.
 - Work off the main actor goes through `MigrationEngine` in a detached task; the
   model passes `localIdentifier` strings, not `PHAsset`s, across actors.
+- The migrated-album list is the app's own record (`MigratedAlbumStore`, UserDefaults key `migratedAlbums.v1`, model in `MigratorCore`). It's kept per device on purpose: a shared album's `localIdentifier` differs between devices.
 - Swift 5 language mode with minimal strict concurrency, like TwoCents.
 - UI wording: "shared album", "library", "original", "shared copy".
 

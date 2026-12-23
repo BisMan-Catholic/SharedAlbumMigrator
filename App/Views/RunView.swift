@@ -22,6 +22,9 @@ struct RunView: View {
                 }
             } else if let report = model.report {
                 ReportSections(report: report)
+                if let source = model.source {
+                    MarkMigratedSection(album: source, report: report)
+                }
                 if model.destinationNeedsPhotosStep, let destination = model.resolvedDestination {
                     FinishInPhotosSection(albumTitle: destination.title)
                 }
@@ -94,6 +97,32 @@ private struct ReportSections: View {
             Text("Not carried over")
         } footer: {
             Text("Photos doesn't let apps read these from shared albums.")
+        }
+    }
+}
+
+/// Offers to mark the album the move came from as migrated, which moves it to
+/// the bottom of the album list.
+private struct MarkMigratedSection: View {
+    let album: AlbumInfo
+    let report: MigrationReport
+    @Environment(MigrationModel.self) private var model
+
+    var body: some View {
+        Section {
+            if model.migrated.isMigrated(album.id) {
+                Label("\"\(album.title)\" is marked as migrated", systemImage: "checkmark.circle.fill")
+                    .foregroundStyle(.green)
+                Button("Undo") { model.migrated.unmark(album.id) }
+            } else {
+                Button {
+                    model.migrated.mark(albumID: album.id, report: report)
+                } label: {
+                    Label("Mark \"\(album.title)\" as Migrated", systemImage: "checkmark.circle")
+                }
+            }
+        } footer: {
+            Text("Migrated albums move to the bottom of the album list, so you can see what's left. You can change this later with a swipe or a right-click on the album.")
         }
     }
 }

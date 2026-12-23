@@ -5,28 +5,45 @@ import SwiftUI
 struct SourceView: View {
     @Environment(MigrationModel.self) private var model
     @State private var searchText = ""
+    @AppStorage("hideMigratedAlbums") private var hideMigrated = false
 
     private var visibleAlbums: [AlbumInfo] {
         let query = SearchQuery(searchText)
-        return model.sharedAlbums.filter { query.matches($0.title) }
+        let matching = model.sharedAlbums.filter { query.matches($0.title) }
+        return model.migrated.list.filter(matching, id: \.id, hidingMigrated: hideMigrated)
+    }
+
+    private var hiddenCount: Int {
+        guard hideMigrated else { return 0 }
+        return model.migrated.list.countMarked(among: model.sharedAlbums.map(\.id))
     }
 
     var body: some View {
+        let parts = model.migrated.list.split(visibleAlbums, id: \.id)
         List {
-            Section {
-                ForEach(visibleAlbums) { album in
-                    Button {
-                        model.selectSource(album)
-                        model.path.append(.destination)
-                    } label: {
-                        AlbumRow(album: album)
+            if !parts.remaining.isEmpty || parts.migrated.isEmpty {
+                Section {
+                    ForEach(parts.remaining) { album in
+                        albumButton(album)
                     }
-                    .buttonStyle(.plain)
+                } header: {
+                    Text(parts.migrated.isEmpty ? "Shared albums" : "Left to migrate")
+                } footer: {
+                    if parts.migrated.isEmpty {
+                        footer
+                    }
                 }
-            } header: {
-                Text("Shared albums")
-            } footer: {
-                Text("Pick the older album to move from. Photos doesn't tell apps which format an album uses, so every shared album is listed. In Photos, older albums show an Upgrade Shared Album option.")
+            }
+            if !parts.migrated.isEmpty {
+                Section {
+                    ForEach(parts.migrated) { album in
+                        albumButton(album)
+                    }
+                } header: {
+                    Text("Migrated")
+                } footer: {
+                    footer
+                }
             }
         }
         .overlay {
@@ -38,8 +55,14 @@ struct SourceView: View {
                     systemImage: "rectangle.stack.badge.person.crop",
                     description: Text("Turn on Shared Albums in iCloud settings for Photos, then come back.")
                 )
-            } else if visibleAlbums.isEmpty {
+            } else if visibleAlbums.isEmpty && !searchText.isEmpty {
                 ContentUnavailableView.search(text: searchText)
+            } else if visibleAlbums.isEmpty {
+                ContentUnavailableView(
+                    "Every album is migrated",
+                    systemImage: "checkmark.circle",
+                    description: Text("Turn off Hide Migrated Albums to see them.")
+                )
             }
         }
         .searchable(text: $searchText, prompt: "Search albums")
@@ -53,12 +76,61 @@ struct SourceView: View {
                     Label("Refresh", systemImage: "arrow.clockwise")
                 }
             }
+            ToolbarItem(placement: .primaryAction) {
+                Menu {
+                    Toggle("Hide Migrated Albums", isOn: $hideMigrated)
+                } label: {
+                    Label("Filter", systemImage: hideMigrated
+                          ? "line.3.horizontal.decrease.circle.fill"
+                          : "line.3.horizontal.decrease.circle")
+                }
+            }
+        }
+    }
+
+    private func albumButton(_ album: AlbumInfo) -> some View {
+        Button {
+            model.selectSource(album)
+            model.path.append(.destination)
+        } label: {
+            AlbumRow(album: album, isMigrated: model.migrated.isMigrated(album.id))
+        }
+        .buttonStyle(.plain)
+        .contextMenu { migratedButton(for: album) }
+        .swipeActions(edge: .trailing) { migratedButton(for: album) }
+    }
+
+    private var footer: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            if hiddenCount > 0 {
+                Text(hiddenCount == 1 ? "1 migrated album is hidden." : "\(hiddenCount) migrated albums are hidden.")
+            }
+            Text("Pick the older album to move from. Photos doesn't tell apps which format an album uses, so every shared album is listed. In Photos, older albums show an Upgrade Shared Album option. Mark an album as migrated with a swipe or a right-click.")
+        }
+    }
+
+    @ViewBuilder
+    private func migratedButton(for album: AlbumInfo) -> some View {
+        if model.migrated.isMigrated(album.id) {
+            Button {
+                model.migrated.unmark(album.id)
+            } label: {
+                Label("Mark as Not Migrated", systemImage: "arrow.uturn.backward.circle")
+            }
+        } else {
+            Button {
+                model.migrated.mark(album)
+            } label: {
+                Label("Mark as Migrated", systemImage: "checkmark.circle")
+            }
+            .tint(.green)
         }
     }
 }
 
 struct AlbumRow: View {
     let album: AlbumInfo
+    var isMigrated = false
 
     var body: some View {
         HStack {
@@ -72,6 +144,12 @@ struct AlbumRow: View {
                     .foregroundStyle(.secondary)
             }
             Spacer()
+            if isMigrated {
+                Label("Migrated", systemImage: "checkmark.circle.fill")
+                    .labelStyle(.titleAndIcon)
+                    .font(.caption2)
+                    .foregroundStyle(.green)
+            }
             if album.kind == .shared && album.acceptsAppAdds {
                 Text("Apps can add")
                     .font(.caption2)

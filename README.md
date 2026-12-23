@@ -38,6 +38,9 @@ the old album kept, with their date, location and Live Photo motion.
 ### Search
 Find an album by name, or narrow the review list by date, kind or status, like "july 2019 video" or "check".
 
+### Keeps track of what's done
+Mark an album as migrated when a move finishes, or with a swipe or a right-click. Migrated albums show a badge and move to the bottom of the list, so the ones left to do stay on top, and you can hide them.
+
 ### Skips duplicates
 Pick your new shared album and anything already in it is left out. Run it again
 after a stop and it carries on where it left off.

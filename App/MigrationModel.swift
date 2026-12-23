@@ -52,6 +52,9 @@ final class MigrationModel {
     var resolvedDestination: AlbumInfo?
     var errorMessage: String?
 
+    /// Albums marked as migrated, saved on this device.
+    let migrated = MigratedAlbumStore()
+
     @ObservationIgnored private var workTask: Task<Void, Never>?
     @ObservationIgnored private let library = PhotoLibraryService()
     @ObservationIgnored private let engine = MigrationEngine()

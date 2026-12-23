@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 @testable import SharedAlbumMigrator
 
@@ -32,5 +33,25 @@ struct SharedAlbumMigratorTests {
         let album = AlbumInfo(id: "s", title: "Lake Trip", itemCount: 10, kind: .shared, acceptsAppAdds: false)
         model.selectSource(album)
         #expect(model.newAlbumTitle == "Lake Trip (to share)")
+    }
+
+    @MainActor
+    @Test func migratedAlbumsAreSavedAndRestored() throws {
+        let suite = "SharedAlbumMigratorTests.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+
+        let album = AlbumInfo(id: "s", title: "Lake Trip", itemCount: 10, kind: .shared, acceptsAppAdds: false)
+        let store = MigratedAlbumStore(defaults: defaults)
+        store.mark(album)
+        #expect(store.isMigrated("s"))
+
+        let reopened = MigratedAlbumStore(defaults: defaults)
+        #expect(reopened.isMigrated("s"))
+        #expect(reopened.record(for: "s")?.title == "Lake Trip")
+
+        reopened.unmark("s")
+        #expect(!MigratedAlbumStore(defaults: defaults).isMigrated("s"))
+        #expect(defaults.data(forKey: MigratedAlbumStore.defaultsKey) == nil)
     }
 }

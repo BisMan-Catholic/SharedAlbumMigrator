@@ -23,3 +23,5 @@ jobs:
       # Matching, planning and reports, with no PhotoKit, tested on Linux and macOS.
       swift-packages: Packages/MigratorCore
       test: true
+    # Lets Build check whether the organization's Macs are online (RUNNER_STATUS_TOKEN).
+    secrets: inherit

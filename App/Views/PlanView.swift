@@ -5,6 +5,7 @@ import SwiftUI
 struct PlanView: View {
     @Environment(MigrationModel.self) private var model
     @State private var filter: Filter = .all
+    @State private var searchText = ""
 
     enum Filter: String, CaseIterable, Identifiable {
         case all = "All"
@@ -34,10 +35,15 @@ struct PlanView: View {
                         ForEach(Filter.allCases) { Text($0.rawValue).tag($0) }
                     }
                     .pickerStyle(.segmented)
-                    ForEach(filteredItems) { item in
+                    let items = filteredItems
+                    ForEach(items) { item in
                         PlanRow(item: item) { included in
                             model.setIncluded(included, for: item.id)
                         }
+                    }
+                    if items.isEmpty && !searchText.isEmpty {
+                        Text("No items match \"\(searchText)\".")
+                            .foregroundStyle(.secondary)
                     }
                 }
             }
@@ -48,6 +54,7 @@ struct PlanView: View {
                                        description: Text("The album is empty, or the scan was stopped."))
             }
         }
+        .searchable(text: $searchText, prompt: "Date, video, original…")
         .navigationTitle("Review")
         .toolbar {
             ToolbarItem(placement: .confirmationAction) {
@@ -87,7 +94,7 @@ struct PlanView: View {
     }
 
     private var filteredItems: [PlanItem] {
-        model.planItems.filter { item in
+        let byTab = model.planItems.filter { item in
             switch filter {
             case .all: return true
             case .review: return item.needsReview
@@ -96,6 +103,7 @@ struct PlanView: View {
             case .skipped: return !item.action.isTransfer
             }
         }
+        return PlanSearchIndex.filter(byTab, query: SearchQuery(searchText))
     }
 }
 

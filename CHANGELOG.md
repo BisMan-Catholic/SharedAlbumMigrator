@@ -15,6 +15,7 @@ First release.
 - Skip anything already in the destination or in your new shared album.
 - A report of what moved, what was skipped and what couldn't be moved, ready to share.
 - Steps for the last move into the shared album in Photos.
+- Search the shared album list by name, and the review list by date, kind or status (for example "july 2019 video" or "check").
 - iPhone, iPad and Mac apps.
 
 [0.1.0]: https://github.com/BisMan-Catholic/SharedAlbumMigrator/releases/tag/v0.1.0

@@ -35,6 +35,9 @@ and other close calls are marked for you to check.
 Photos other people added, which aren't in your library, are copied at the size
 the old album kept, with their date, location and Live Photo motion.
 
+### Search
+Find an album by name, or narrow the review list by date, kind or status, like "july 2019 video" or "check".
+
 ### Skips duplicates
 Pick your new shared album and anything already in it is left out. Run it again
 after a stop and it carries on where it left off.

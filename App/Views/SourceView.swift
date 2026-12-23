@@ -1,13 +1,20 @@
+import MigratorCore
 import SwiftUI
 
 /// Step 1: pick the old shared album.
 struct SourceView: View {
     @Environment(MigrationModel.self) private var model
+    @State private var searchText = ""
+
+    private var visibleAlbums: [AlbumInfo] {
+        let query = SearchQuery(searchText)
+        return model.sharedAlbums.filter { query.matches($0.title) }
+    }
 
     var body: some View {
         List {
             Section {
-                ForEach(model.sharedAlbums) { album in
+                ForEach(visibleAlbums) { album in
                     Button {
                         model.selectSource(album)
                         model.path.append(.destination)
@@ -31,8 +38,11 @@ struct SourceView: View {
                     systemImage: "rectangle.stack.badge.person.crop",
                     description: Text("Turn on Shared Albums in iCloud settings for Photos, then come back.")
                 )
+            } else if visibleAlbums.isEmpty {
+                ContentUnavailableView.search(text: searchText)
             }
         }
+        .searchable(text: $searchText, prompt: "Search albums")
         .navigationTitle("Choose an album")
         .refreshable { await model.loadAlbums() }
         .toolbar {

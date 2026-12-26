@@ -22,10 +22,6 @@ jobs:
     uses: BisMan-Catholic/.github/.github/workflows/app-build.yml@main
     with:
       self-hosted: ${{ inputs.self-hosted == true }}
-      # The app needs Xcode 27. GitHub's standard Mac (macos-26) doesn't have it
-      # yet, so GitHub's runs use the organization's xcode-27 runner (paid by
-      # the minute).
-      fallback-runner: xcode-27
       # The iPhone and iPad app, and the Mac app, built from the same sources.
       targets: |
         SharedAlbumMigrator iOS

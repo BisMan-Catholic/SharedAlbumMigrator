@@ -18,6 +18,10 @@ struct AlbumInfo: Identifiable, Hashable, Sendable {
     /// True when PhotoKit lets this app add items to it. Old-format shared
     /// albums always say no; regular albums say yes.
     let acceptsAppAdds: Bool
+    /// True when PhotoKit lets this app delete it (`canPerform(.delete)`).
+    /// Photos decides this per album; when it says no, the person deletes the
+    /// album in Photos.
+    var canDelete = false
 }
 
 enum PhotoLibraryError: LocalizedError {
@@ -27,6 +31,7 @@ enum PhotoLibraryError: LocalizedError {
     case assetNotFound
     case noReadableResource
     case createFailed
+    case albumNotDeletable(String)
 
     var errorDescription: String? {
         switch self {
@@ -36,6 +41,7 @@ enum PhotoLibraryError: LocalizedError {
         case .assetNotFound: return "The item is no longer in the album."
         case .noReadableResource: return "Photos couldn't provide the file for this item."
         case .createFailed: return "Photos couldn't create the album."
+        case .albumNotDeletable(let title): return "Photos doesn't let apps delete \"\(title)\". You can delete it in Photos."
         }
     }
 }
@@ -80,7 +86,8 @@ struct PhotoLibraryService: Sendable {
                 title: collection.localizedTitle ?? "Untitled album",
                 itemCount: count,
                 kind: kind,
-                acceptsAppAdds: collection.canPerform(.addContent)
+                acceptsAppAdds: collection.canPerform(.addContent),
+                canDelete: collection.canPerform(.delete)
             ))
         }
         return result.sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
@@ -101,6 +108,20 @@ struct PhotoLibraryService: Sendable {
             throw PhotoLibraryError.createFailed
         }
         return AlbumInfo(id: created.localIdentifier, title: title, itemCount: 0, kind: .library, acceptsAppAdds: true)
+    }
+
+    /// Deletes an album. For a shared album this removes it, and its photos,
+    /// comments and likes, for everyone who subscribes to it. Photos may ask
+    /// the person to confirm; a "Don't Allow" there throws
+    /// `PHPhotosError.userCancelled`.
+    func deleteAlbum(id: String) async throws {
+        guard let collection = collection(id: id) else { throw PhotoLibraryError.albumNotFound }
+        guard collection.canPerform(.delete) else {
+            throw PhotoLibraryError.albumNotDeletable(collection.localizedTitle ?? "")
+        }
+        try await PHPhotoLibrary.shared().performChanges {
+            PHAssetCollectionChangeRequest.deleteAssetCollections([collection] as NSArray)
+        }
     }
 
     // MARK: Assets

@@ -45,6 +45,17 @@ struct DestinationView: View {
                 }
             }
 
+            if model.destinationNeedsPhotosStep {
+                Section {
+                    Toggle("Mark album as migrated when done", isOn: Binding(
+                        get: { model.autoMarkMigrated },
+                        set: { model.setAutoMarkMigrated($0) }
+                    ))
+                } footer: {
+                    Text("When every item makes it into the album in your library, the shared album is marked as migrated and moves to the bottom of the album list.")
+                }
+            }
+
             Section {
                 Picker("Check for duplicates in", selection: $model.duplicateCheckAlbum) {
                     Text("Don't check").tag(AlbumInfo?.none)
@@ -55,7 +66,7 @@ struct DestinationView: View {
             } header: {
                 Text("New shared album")
             } footer: {
-                Text("Pick the new shared album here so photos that are already in it are skipped. If you haven't made it yet, create it in Photos first (Shared Albums > Add, with Make Album Temporary off).")
+                Text("Pick the new shared album here so photos that are already in it are skipped. If you haven't made it yet, you can make it at the last step, in Photos, with Share > Add to Shared Album > New Shared Album.")
             }
 
             Section {

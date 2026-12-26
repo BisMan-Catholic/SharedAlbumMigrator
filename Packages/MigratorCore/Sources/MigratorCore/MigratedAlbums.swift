@@ -102,3 +102,43 @@ public struct MigratedAlbumList: Sendable, Hashable, Codable {
         self.init(albums: saved)
     }
 }
+
+/// Whether a finished move marks its album as migrated by itself, and if
+/// not, why not, so the app can say so.
+public enum AutoMarkDecision: Sendable, Hashable {
+    /// Every item was moved into an album in the library, so the album is marked.
+    case mark
+    /// The option is off.
+    case turnedOff
+    /// The items went somewhere other than an album in the library.
+    case notLibraryAlbum
+    /// The move was stopped before the end.
+    case stopped
+    /// Some items couldn't be moved.
+    case someNotMoved(Int)
+    /// Nothing was moved or found already there.
+    case nothingMoved
+
+    /// Decides after a move. The album is marked only when the option is on,
+    /// the items went into an album in the person's library, the move ran to
+    /// the end, and nothing failed. Items left out on purpose don't count as
+    /// failures.
+    public init(report: MigrationReport, destinationIsLibraryAlbum: Bool, enabled: Bool) {
+        let handled = report.addedOriginals + report.addedLibraryItems + report.addedCopies + report.skipped
+        if !enabled {
+            self = .turnedOff
+        } else if !destinationIsLibraryAlbum {
+            self = .notLibraryAlbum
+        } else if report.wasCancelled {
+            self = .stopped
+        } else if !report.failures.isEmpty {
+            self = .someNotMoved(report.failures.count)
+        } else if handled == 0 {
+            self = .nothingMoved
+        } else {
+            self = .mark
+        }
+    }
+
+    public var shouldMark: Bool { self == .mark }
+}

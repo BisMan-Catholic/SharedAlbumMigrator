@@ -71,4 +71,47 @@ struct MigratedAlbumsTests {
         #expect(record.destinationTitle == "Lake Trip (to share)")
         #expect(record.itemsMoved == 3)
     }
+
+    // MARK: Marking by itself after a move
+
+    private func report(added: Int = 0, skipped: Int = 0, failed: Int = 0, leftOut: Int = 0, cancelled: Bool = false) -> MigrationReport {
+        var entries: [ReportEntry] = []
+        for i in 0..<added { entries.append(ReportEntry(sourceID: "a\(i)", kind: .photo, creationDate: when, outcome: .addedOriginal)) }
+        for i in 0..<skipped { entries.append(ReportEntry(sourceID: "s\(i)", kind: .photo, creationDate: when, outcome: .skippedDuplicate)) }
+        for i in 0..<failed { entries.append(ReportEntry(sourceID: "f\(i)", kind: .video, creationDate: when, outcome: .failed(reason: "Download failed"))) }
+        for i in 0..<leftOut { entries.append(ReportEntry(sourceID: "l\(i)", kind: .photo, creationDate: when, outcome: .leftOut)) }
+        return MigrationReport(sourceAlbumTitle: "Lake Trip", destinationTitle: "Lake Trip (to share)", startedAt: when, entries: entries, wasCancelled: cancelled)
+    }
+
+    @Test func marksAfterACompleteMoveIntoALibraryAlbum() {
+        let decision = AutoMarkDecision(report: report(added: 5, skipped: 2, leftOut: 1), destinationIsLibraryAlbum: true, enabled: true)
+        #expect(decision == .mark)
+        #expect(decision.shouldMark)
+    }
+
+    @Test func everythingAlreadyThereStillMarks() {
+        #expect(AutoMarkDecision(report: report(skipped: 4), destinationIsLibraryAlbum: true, enabled: true) == .mark)
+    }
+
+    @Test func doesNotMarkWhenTurnedOff() {
+        #expect(AutoMarkDecision(report: report(added: 5), destinationIsLibraryAlbum: true, enabled: false) == .turnedOff)
+    }
+
+    @Test func doesNotMarkOutsideTheLibrary() {
+        #expect(AutoMarkDecision(report: report(added: 5), destinationIsLibraryAlbum: false, enabled: true) == .notLibraryAlbum)
+    }
+
+    @Test func doesNotMarkAStoppedMove() {
+        #expect(AutoMarkDecision(report: report(added: 5, cancelled: true), destinationIsLibraryAlbum: true, enabled: true) == .stopped)
+    }
+
+    @Test func doesNotMarkWhenItemsFailed() {
+        let decision = AutoMarkDecision(report: report(added: 5, failed: 2), destinationIsLibraryAlbum: true, enabled: true)
+        #expect(decision == .someNotMoved(2))
+        #expect(!decision.shouldMark)
+    }
+
+    @Test func doesNotMarkWhenNothingMoved() {
+        #expect(AutoMarkDecision(report: report(leftOut: 3), destinationIsLibraryAlbum: true, enabled: true) == .nothingMoved)
+    }
 }

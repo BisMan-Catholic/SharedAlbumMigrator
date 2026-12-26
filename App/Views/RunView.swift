@@ -1,8 +1,5 @@
 import MigratorCore
 import SwiftUI
-#if os(macOS)
-import AppKit
-#endif
 
 /// Step 4: progress while moving, then the report and the last step in Photos.
 struct RunView: View {
@@ -101,8 +98,9 @@ private struct ReportSections: View {
     }
 }
 
-/// Offers to mark the album the move came from as migrated, which moves it to
-/// the bottom of the album list.
+/// Shows whether the album the move came from was marked as migrated by
+/// itself, or offers to mark it. Migrated albums go to the bottom of the
+/// album list.
 private struct MarkMigratedSection: View {
     let album: AlbumInfo
     let report: MigrationReport
@@ -122,7 +120,22 @@ private struct MarkMigratedSection: View {
                 }
             }
         } footer: {
-            Text("Migrated albums move to the bottom of the album list, so you can see what's left. You can change this later with a swipe or a right-click on the album.")
+            Text(footer)
+        }
+    }
+
+    private var footer: String {
+        let later = "Migrated albums move to the bottom of the album list, so you can see what's left. You can change this later with a swipe or a right-click on the album."
+        switch model.lastAutoMark {
+        case .mark? where model.migrated.isMigrated(album.id):
+            return "Every item went into \"\(report.destinationTitle)\", so the album was marked as migrated. " + later
+        case .someNotMoved(let count)?:
+            let items = count == 1 ? "1 item wasn't" : "\(count) items weren't"
+            return "It wasn't marked as migrated by itself because \(items) moved. " + later
+        case .stopped?:
+            return "It wasn't marked as migrated by itself because the move was stopped. " + later
+        default:
+            return later
         }
     }
 }
@@ -137,29 +150,19 @@ private struct FinishInPhotosSection: View {
             #if os(iOS)
             Text("1. In Photos, open the album \"\(albumTitle)\".")
             Text("2. Tap Select, then Select All.")
-            Text("3. Tap Share, then Add to Shared Album, and pick your new shared album.")
+            Text("3. Tap Share, then Add to Shared Album. Pick your new shared album, or choose New Shared Album to make one now.")
             Text("4. Tap Post. Photos uploads the originals at full resolution.")
             #else
             Text("1. In Photos, select the album \"\(albumTitle)\" in the sidebar.")
             Text("2. Choose Edit > Select All.")
-            Text("3. Click Share, choose Shared Albums, and pick your new shared album.")
+            Text("3. Click Share, choose Shared Albums, and pick your new shared album, or choose New Shared Album to make one now.")
             Text("4. Click Post. Photos uploads the originals at full resolution.")
             #endif
-            Button("Open Photos") { openPhotos() }
+            Button("Open Photos") { PhotosApp.open(with: openURL) }
         } header: {
             Text("Last step, in Photos")
         } footer: {
-            Text("Once they're in the shared album, you can delete \"\(albumTitle)\" in Photos. Deleting the album doesn't delete the photos.")
+            Text("Photos doesn't let apps create shared albums or add to them, so this step happens in Photos. Once the items are in the shared album, you can delete \"\(albumTitle)\" in Photos. Deleting the album doesn't delete the photos.")
         }
-    }
-
-    private func openPhotos() {
-        #if os(iOS)
-        if let url = URL(string: "photos-redirect://") { openURL(url) }
-        #else
-        if let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.apple.Photos") {
-            NSWorkspace.shared.openApplication(at: url, configuration: NSWorkspace.OpenConfiguration())
-        }
-        #endif
     }
 }

@@ -6,6 +6,11 @@ struct SourceView: View {
     @Environment(MigrationModel.self) private var model
     @State private var searchText = ""
     @AppStorage("hideMigratedAlbums") private var hideMigrated = false
+    /// The album the person asked to delete, waiting for them to confirm.
+    @State private var albumToDelete: AlbumInfo?
+    /// An album Photos doesn't let the app delete, so the steps in Photos are shown.
+    @State private var albumToDeleteInPhotos: AlbumInfo?
+    @Environment(\.openURL) private var openURL
 
     private var visibleAlbums: [AlbumInfo] {
         let query = SearchQuery(searchText)
@@ -65,6 +70,29 @@ struct SourceView: View {
                 )
             }
         }
+        .confirmationDialog(
+            "Delete \"\(albumToDelete?.title ?? "")\"?",
+            isPresented: Binding(get: { albumToDelete != nil }, set: { if !$0 { albumToDelete = nil } }),
+            titleVisibility: .visible,
+            presenting: albumToDelete
+        ) { album in
+            Button("Delete Shared Album", role: .destructive) {
+                Task { await model.deleteSharedAlbum(album) }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: { album in
+            Text(deleteMessage(for: album))
+        }
+        .alert(
+            "Delete \"\(albumToDeleteInPhotos?.title ?? "")\" in Photos",
+            isPresented: Binding(get: { albumToDeleteInPhotos != nil }, set: { if !$0 { albumToDeleteInPhotos = nil } }),
+            presenting: albumToDeleteInPhotos
+        ) { _ in
+            Button("Open Photos") { PhotosApp.open(with: openURL) }
+            Button("OK", role: .cancel) {}
+        } message: { _ in
+            Text("Photos doesn't let apps delete this album. \(PhotosApp.deleteSteps)")
+        }
         .searchable(text: $searchText, prompt: "Search albums")
         .navigationTitle("Choose an album")
         .refreshable { await model.loadAlbums() }
@@ -96,7 +124,20 @@ struct SourceView: View {
             AlbumRow(album: album, isMigrated: model.migrated.isMigrated(album.id))
         }
         .buttonStyle(.plain)
-        .contextMenu { migratedButton(for: album) }
+        .disabled(model.deletingAlbumID == album.id)
+        .contextMenu {
+            migratedButton(for: album)
+            Divider()
+            Button(role: .destructive) {
+                if album.canDelete {
+                    albumToDelete = album
+                } else {
+                    albumToDeleteInPhotos = album
+                }
+            } label: {
+                Label("Delete Shared Album…", systemImage: "trash")
+            }
+        }
         .swipeActions(edge: .trailing) { migratedButton(for: album) }
     }
 
@@ -105,8 +146,17 @@ struct SourceView: View {
             if hiddenCount > 0 {
                 Text(hiddenCount == 1 ? "1 migrated album is hidden." : "\(hiddenCount) migrated albums are hidden.")
             }
-            Text("Pick the older album to move from. Photos doesn't tell apps which format an album uses, so every shared album is listed. In Photos, older albums show an Upgrade Shared Album option. Mark an album as migrated with a swipe or a right-click.")
+            Text("Pick the older album to move from. Photos doesn't tell apps which format an album uses, so every shared album is listed. In Photos, older albums show an Upgrade Shared Album option. Mark an album as migrated with a swipe or a right-click. Touch and hold an album, or right-click it, to delete it.")
         }
+    }
+
+    private func deleteMessage(for album: AlbumInfo) -> String {
+        var parts: [String] = []
+        if !model.migrated.isMigrated(album.id) {
+            parts.append("It isn't marked as migrated yet.")
+        }
+        parts.append("This deletes the album for everyone who subscribes to it, with its photos, videos, comments and likes. Photos and videos saved in your own library stay. This can't be undone.")
+        return parts.joined(separator: " ")
     }
 
     @ViewBuilder

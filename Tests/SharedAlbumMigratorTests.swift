@@ -1,4 +1,5 @@
 import Foundation
+import MigratorCore
 import Testing
 @testable import SharedAlbumMigrator
 
@@ -53,5 +54,43 @@ struct SharedAlbumMigratorTests {
         reopened.unmark("s")
         #expect(!MigratedAlbumStore(defaults: defaults).isMigrated("s"))
         #expect(defaults.data(forKey: MigratedAlbumStore.defaultsKey) == nil)
+    }
+
+    @MainActor
+    @Test func finishedMoveIntoLibraryMarksTheAlbum() throws {
+        let suite = "SharedAlbumMigratorTests.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+
+        let model = MigrationModel(defaults: defaults)
+        #expect(model.autoMarkMigrated)
+        let source = AlbumInfo(id: "s", title: "Lake Trip", itemCount: 1, kind: .shared, acceptsAppAdds: false)
+        let destination = AlbumInfo(id: "d", title: "Lake Trip (to share)", itemCount: 0, kind: .library, acceptsAppAdds: true)
+        let entry = ReportEntry(sourceID: "p1", kind: .photo, creationDate: nil, outcome: .addedOriginal)
+        let report = MigrationReport(sourceAlbumTitle: source.title, destinationTitle: destination.title, entries: [entry])
+
+        model.applyAutoMark(source: source, destination: destination, report: report)
+        #expect(model.lastAutoMark == .mark)
+        #expect(model.migrated.isMigrated("s"))
+        #expect(model.migrated.record(for: "s")?.itemsMoved == 1)
+    }
+
+    @MainActor
+    @Test func autoMarkCanBeTurnedOffAndIsRemembered() throws {
+        let suite = "SharedAlbumMigratorTests.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+
+        let model = MigrationModel(defaults: defaults)
+        model.setAutoMarkMigrated(false)
+        #expect(!MigrationModel(defaults: defaults).autoMarkMigrated)
+
+        let source = AlbumInfo(id: "s", title: "Lake Trip", itemCount: 1, kind: .shared, acceptsAppAdds: false)
+        let destination = AlbumInfo(id: "d", title: "Lake Trip (to share)", itemCount: 0, kind: .library, acceptsAppAdds: true)
+        let entry = ReportEntry(sourceID: "p1", kind: .photo, creationDate: nil, outcome: .addedOriginal)
+        let report = MigrationReport(sourceAlbumTitle: source.title, destinationTitle: destination.title, entries: [entry])
+        model.applyAutoMark(source: source, destination: destination, report: report)
+        #expect(model.lastAutoMark == .turnedOff)
+        #expect(!model.migrated.isMigrated("s"))
     }
 }

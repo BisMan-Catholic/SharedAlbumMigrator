@@ -52,12 +52,39 @@ final class MigrationModel {
     var resolvedDestination: AlbumInfo?
     var errorMessage: String?
 
+    /// Mark the source album as migrated by itself when every item went into
+    /// an album in the library. Remembered between launches.
+    private(set) var autoMarkMigrated = true
+    /// What the last move decided about marking its album, for the report.
+    var lastAutoMark: AutoMarkDecision?
+
     /// Albums marked as migrated, saved on this device.
-    let migrated = MigratedAlbumStore()
+    let migrated: MigratedAlbumStore
+
+    /// A shared album being deleted, while Photos works.
+    var deletingAlbumID: String?
+
+    static let autoMarkKey = "autoMarkMigrated"
+    @ObservationIgnored private let defaults: UserDefaults
 
     @ObservationIgnored private var workTask: Task<Void, Never>?
     @ObservationIgnored private let library = PhotoLibraryService()
     @ObservationIgnored private let engine = MigrationEngine()
+
+    init(defaults: UserDefaults? = nil) {
+        let defaults = defaults ?? (ScreenshotMode.isActive ? ScreenshotMode.defaults : .standard)
+        self.defaults = defaults
+        migrated = MigratedAlbumStore(defaults: defaults)
+        autoMarkMigrated = defaults.object(forKey: Self.autoMarkKey) as? Bool ?? true
+        if ScreenshotMode.isActive {
+            ScreenshotMode.seed(self)
+        }
+    }
+
+    func setAutoMarkMigrated(_ on: Bool) {
+        autoMarkMigrated = on
+        defaults.set(on, forKey: Self.autoMarkKey)
+    }
 
     var hasFullAccess: Bool { authorization == .authorized }
     var summary: PlanSummary { PlanSummary(items: planItems) }
@@ -84,6 +111,7 @@ final class MigrationModel {
     // MARK: Albums
 
     func loadAlbums() async {
+        if ScreenshotMode.isActive { return }
         isLoadingAlbums = true
         let library = self.library
         let (shared, regular) = await Task.detached(priority: .userInitiated) {
@@ -102,6 +130,27 @@ final class MigrationModel {
         if duplicateCheckAlbum == album { duplicateCheckAlbum = nil }
         planItems = []
         report = nil
+        lastAutoMark = nil
+    }
+
+    // MARK: Delete
+
+    /// Deletes a shared album with Photos, after the person confirmed in the app.
+    /// Photos may ask again; saying no there leaves everything as it was.
+    func deleteSharedAlbum(_ album: AlbumInfo) async {
+        deletingAlbumID = album.id
+        defer { deletingAlbumID = nil }
+        do {
+            try await library.deleteAlbum(id: album.id)
+            migrated.unmark(album.id)
+            if source == album { source = nil }
+            if duplicateCheckAlbum == album { duplicateCheckAlbum = nil }
+        } catch let error as PHPhotosError where error.code == .userCancelled {
+            // The person said no in Photos' own prompt.
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+        await loadAlbums()
     }
 
     // MARK: Scan
@@ -111,6 +160,10 @@ final class MigrationModel {
         cancelWork()
         errorMessage = nil
         planItems = []
+        if ScreenshotMode.isActive {
+            planItems = ScreenshotMode.planItems
+            return
+        }
         isWorking = true
 
         var planOptions = self.options
@@ -157,8 +210,13 @@ final class MigrationModel {
         guard let source else { return }
         cancelWork()
         errorMessage = nil
-        isWorking = true
         report = nil
+        lastAutoMark = nil
+        if ScreenshotMode.isActive {
+            ScreenshotMode.finishRun(self)
+            return
+        }
+        isWorking = true
 
         let items = planItems
         let engine = self.engine
@@ -192,11 +250,26 @@ final class MigrationModel {
                     inner.cancel()
                 }
                 self?.report = result
+                self?.applyAutoMark(source: source, destination: destination, report: result)
             } catch {
                 self?.errorMessage = error.localizedDescription
             }
             self?.isWorking = false
             await self?.loadAlbums()
+        }
+    }
+
+    /// Marks the source album as migrated when the option is on and the move
+    /// put every item into an album in the library.
+    func applyAutoMark(source: AlbumInfo, destination: AlbumInfo, report: MigrationReport) {
+        let decision = AutoMarkDecision(
+            report: report,
+            destinationIsLibraryAlbum: destination.kind == .library,
+            enabled: autoMarkMigrated
+        )
+        lastAutoMark = decision
+        if decision.shouldMark {
+            migrated.mark(albumID: source.id, report: report)
         }
     }
 
@@ -213,6 +286,7 @@ final class MigrationModel {
         duplicateCheckAlbum = nil
         planItems = []
         report = nil
+        lastAutoMark = nil
         resolvedDestination = nil
         errorMessage = nil
         path = []

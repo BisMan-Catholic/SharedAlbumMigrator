@@ -16,7 +16,7 @@ final class MigratedAlbumStore {
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private let key: String
 
-    static let defaultsKey = "migratedAlbums.v1"
+    nonisolated static let defaultsKey = "migratedAlbums.v1"
 
     init(defaults: UserDefaults = .standard, key: String = MigratedAlbumStore.defaultsKey) {
         self.defaults = defaults

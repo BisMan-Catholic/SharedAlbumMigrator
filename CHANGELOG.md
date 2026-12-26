@@ -4,7 +4,7 @@ All notable changes to Shared Album Migrator are documented here. The format fol
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
-## [0.1.0] - 2026-12-22
+## [1.0.0] - 2026-12-26
 
 First release.
 
@@ -23,4 +23,4 @@ First release.
 - App Store screenshots for iPhone, iPad and Mac, taken after each TestFlight upload.
 - iPhone, iPad and Mac apps.
 
-[0.1.0]: https://github.com/BisMan-Catholic/SharedAlbumMigrator/releases/tag/v0.1.0
+[1.0.0]: https://github.com/BisMan-Catholic/SharedAlbumMigrator/releases/tag/v1.0.0

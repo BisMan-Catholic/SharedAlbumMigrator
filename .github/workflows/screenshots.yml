@@ -1,0 +1,74 @@
+name: Screenshots
+
+# iPhone, iPad and Mac App Store screenshots from the UI tests in UITests/, in
+# screenshot mode (App/ScreenshotMode.swift), with made-up albums and photos.
+# Runs after each TestFlight upload, by hand from the Actions tab, and on a
+# push to main that changes the committed screenshots.
+on:
+  workflow_call:
+    inputs:
+      self-hosted:
+        description: Use the organization's own runners (unchecked uses GitHub's)
+        type: boolean
+        default: false
+      version:
+        type: string
+        default: ""
+      only:
+        type: string
+        default: ""
+      # Declared so a call from TestFlight captures, even though its event is a push.
+      mode:
+        type: string
+        default: capture
+      upload:
+        type: boolean
+        default: true
+  workflow_dispatch:
+    inputs:
+      self-hosted:
+        description: Use the organization's own runners (unchecked uses GitHub's)
+        type: boolean
+        default: false
+      version:
+        description: App Store version to update (blank = MARKETING_VERSION in project.yml)
+        required: false
+      only:
+        description: Which platforms
+        type: choice
+        default: all
+        options: [all, iOS, macOS]
+      mode:
+        description: Capture new screenshots, or upload the committed ones
+        type: choice
+        default: capture
+        options: [capture, committed]
+      upload:
+        description: Upload to App Store Connect (untick to only capture)
+        type: boolean
+        default: true
+  push:
+    branches: [main]
+    paths: ["fastlane/screenshots/**", "fastlane/screenshots-mac/**"]
+
+permissions:
+  contents: read
+
+jobs:
+  screenshots:
+    uses: BisMan-Catholic/.github/.github/workflows/app-screenshots.yml@main
+    with:
+      self-hosted: ${{ inputs.self-hosted == true }}
+      # The app needs Xcode 27. GitHub's standard Mac (macos-26) doesn't have it
+      # yet, so GitHub's runs use the organization's xcode-27 runner (paid by
+      # the minute).
+      fallback-runner: xcode-27
+      version: ${{ inputs.version }}
+      only: ${{ inputs.only }}
+      mode: ${{ inputs.mode || (github.event_name == 'push' && 'committed') || 'capture' }}
+      upload: ${{ github.event_name == 'push' || inputs.upload }}
+      ios-tests: SharedAlbumMigratorUITests
+      # 6.9" iPhone and 13" iPad: App Store Connect scales these for smaller screens.
+      devices: "large ipad"
+      mac-scheme: SharedAlbumMigratorMac
+    secrets: inherit

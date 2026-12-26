@@ -37,6 +37,8 @@ schemes:
       config: Debug
       targets:
         - SharedAlbumMigratorTests
+        # App Store screenshots; Build leaves them out (skip-testing).
+        - SharedAlbumMigratorUITests
     archive:
       config: Release
   SharedAlbumMigratorMac:
@@ -45,6 +47,11 @@ schemes:
         SharedAlbumMigratorMac: all
     run:
       config: Debug
+    test:
+      config: Debug
+      targets:
+        # App Store screenshots, run by the Screenshots workflow.
+        - SharedAlbumMigratorMacUITests
     archive:
       config: Release
 
@@ -126,3 +133,34 @@ targets:
         # The app's product name has a space, so spell out the host path.
         TEST_HOST: "$(BUILT_PRODUCTS_DIR)/Shared Album Migrator.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Shared Album Migrator"
         BUNDLE_LOADER: $(TEST_HOST)
+
+  # App Store screenshots in screenshot mode (App/ScreenshotMode.swift), taken
+  # by the Screenshots workflow after each TestFlight upload.
+  SharedAlbumMigratorUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: UITests/iOS
+      - path: UITests/ScreenshotTestCase.swift
+    dependencies:
+      - target: SharedAlbumMigrator
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(APP_BUNDLE_ID).uitests
+        TARGETED_DEVICE_FAMILY: "1,2"
+        TEST_TARGET_NAME: SharedAlbumMigrator
+        GENERATE_INFOPLIST_FILE: YES
+
+  SharedAlbumMigratorMacUITests:
+    type: bundle.ui-testing
+    platform: macOS
+    sources:
+      - path: UITests/macOS
+      - path: UITests/ScreenshotTestCase.swift
+    dependencies:
+      - target: SharedAlbumMigratorMac
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(APP_BUNDLE_ID).macuitests
+        TEST_TARGET_NAME: SharedAlbumMigratorMac
+        GENERATE_INFOPLIST_FILE: YES

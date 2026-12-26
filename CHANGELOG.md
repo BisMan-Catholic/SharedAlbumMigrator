@@ -17,6 +17,10 @@ First release.
 - Steps for the last move into the shared album in Photos.
 - Search the shared album list by name, and the review list by date, kind or status (for example "july 2019 video" or "check").
 - Mark an album as migrated, after a move or by hand, with a Migrated badge. Migrated albums move to the bottom of the list, and you can hide them.
+- Mark album as migrated when done: an album is marked by itself once every item has gone into the album in your library. On by default, and you can turn it off before a move.
+- Delete an old shared album from the album list, when Photos allows it, or see the steps to delete it in Photos.
+- The last step in Photos says how to make the new shared album there, with New Shared Album.
+- App Store screenshots for iPhone, iPad and Mac, taken after each TestFlight upload.
 - iPhone, iPad and Mac apps.
 
 [0.1.0]: https://github.com/BisMan-Catholic/SharedAlbumMigrator/releases/tag/v0.1.0

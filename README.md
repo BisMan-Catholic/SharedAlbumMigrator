@@ -35,8 +35,8 @@ and other close calls are marked for you to check.
 Photos other people added, which aren't in your library, are copied at the size
 the old album kept, with their date, location and Live Photo motion.
 
-### Search
-Find an album by name, or narrow the review list by date, kind or status, like "july 2019 video" or "check".
+### Search and sort
+Find an album by name, or narrow the review list by date, kind or status, like "july 2019 video" or "check". Sort albums by name, number of items, or newest or oldest photos, and the review list by date or with the matches to check first. Picking a destination or a duplicate-check album uses the same search and sort.
 
 ### Keeps track of what's done
 Mark an album as migrated when a move finishes, or with a swipe or a right-click. With Mark album as migrated when done on, an album is marked by itself once every item has gone into the album in your library. Migrated albums show a badge and move to the bottom of the list, so the ones left to do stay on top, and you can hide them.

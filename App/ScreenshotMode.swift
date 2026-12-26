@@ -26,20 +26,23 @@ enum ScreenshotMode {
 
     // MARK: Made-up albums
 
-    private static func shared(_ id: String, _ title: String, _ count: Int) -> AlbumInfo {
-        AlbumInfo(id: id, title: title, itemCount: count, kind: .shared, acceptsAppAdds: false, canDelete: true)
+    private static func shared(_ id: String, _ title: String, _ count: Int, from: (Int, Int), to: (Int, Int)) -> AlbumInfo {
+        let start = calendar.date(from: DateComponents(year: from.0, month: from.1, day: 2))
+        let end = calendar.date(from: DateComponents(year: to.0, month: to.1, day: 20))
+        return AlbumInfo(id: id, title: title, itemCount: count, kind: .shared, acceptsAppAdds: false, canDelete: true,
+                         newestItemDate: end, oldestItemDate: start)
     }
 
-    static let lakeTrip = shared("demo-lake", "Lake Trip 2019", 192)
+    static let lakeTrip = shared("demo-lake", "Lake Trip 2019", 192, from: (2019, 7), to: (2019, 7))
 
     static let sharedAlbums: [AlbumInfo] = [
-        shared("demo-baby", "Baby's First Year", 1204),
-        shared("demo-christmas", "Christmas 2018", 248),
-        shared("demo-recipes", "Family Recipes", 41),
-        shared("demo-grandma", "Grandma's 80th", 316),
+        shared("demo-baby", "Baby's First Year", 1204, from: (2020, 3), to: (2021, 3)),
+        shared("demo-christmas", "Christmas 2018", 248, from: (2018, 12), to: (2018, 12)),
+        shared("demo-recipes", "Family Recipes", 41, from: (2016, 5), to: (2023, 11)),
+        shared("demo-grandma", "Grandma's 80th", 316, from: (2022, 6), to: (2022, 6)),
         lakeTrip,
-        shared("demo-soccer", "Soccer Season", 87),
-        shared("demo-wedding", "Wedding Weekend", 530),
+        shared("demo-soccer", "Soccer Season", 87, from: (2023, 8), to: (2023, 11)),
+        shared("demo-wedding", "Wedding Weekend", 530, from: (2017, 9), to: (2017, 9)),
     ]
 
     static let libraryAlbums: [AlbumInfo] = [

@@ -4,6 +4,8 @@ import SwiftUI
 /// Step 2: where the items go, what to skip, and how to match originals.
 struct DestinationView: View {
     @Environment(MigrationModel.self) private var model
+    @State private var choosingDestination = false
+    @State private var choosingDuplicateCheck = false
 
     var body: some View {
         @Bindable var model = model
@@ -15,21 +17,11 @@ struct DestinationView: View {
             }
 
             Section {
-                Picker("Destination", selection: $model.destinationChoice) {
-                    Text("New album in my library").tag(DestinationChoice.newLibraryAlbum)
-                    if !model.libraryAlbums.isEmpty {
-                        Section("My albums") {
-                            ForEach(model.libraryAlbums) { album in
-                                Text(album.title).tag(DestinationChoice.existing(album))
-                            }
-                        }
-                    }
-                    if !model.writableSharedAlbums.isEmpty {
-                        Section("Shared albums that accept apps") {
-                            ForEach(model.writableSharedAlbums.filter { $0.id != model.source?.id }) { album in
-                                Text(album.title).tag(DestinationChoice.existing(album))
-                            }
-                        }
+                Button {
+                    choosingDestination = true
+                } label: {
+                    LabeledContent("Destination") {
+                        Text(destinationTitle)
                     }
                 }
                 if model.destinationChoice == .newLibraryAlbum {
@@ -57,10 +49,11 @@ struct DestinationView: View {
             }
 
             Section {
-                Picker("Check for duplicates in", selection: $model.duplicateCheckAlbum) {
-                    Text("Don't check").tag(AlbumInfo?.none)
-                    ForEach(model.sharedAlbums.filter { $0.id != model.source?.id }) { album in
-                        Text(album.title).tag(AlbumInfo?.some(album))
+                Button {
+                    choosingDuplicateCheck = true
+                } label: {
+                    LabeledContent("Check for duplicates in") {
+                        Text(model.duplicateCheckAlbum?.title ?? "Don't check")
                     }
                 }
             } header: {
@@ -82,6 +75,26 @@ struct DestinationView: View {
             }
         }
         .formStyle(.grouped)
+        .sheet(isPresented: $choosingDestination) {
+            AlbumChooser(
+                title: "Put the photos in",
+                otherChoice: "New album in my library",
+                sections: destinationSections,
+                selectedID: selectedDestinationID
+            ) { album in
+                model.destinationChoice = album.map { .existing($0) } ?? .newLibraryAlbum
+            }
+        }
+        .sheet(isPresented: $choosingDuplicateCheck) {
+            AlbumChooser(
+                title: "Check for duplicates in",
+                otherChoice: "Don't check",
+                sections: [AlbumChooserSection(title: "Shared albums", albums: model.sharedAlbums.filter { $0.id != model.source?.id })],
+                selectedID: model.duplicateCheckAlbum?.id
+            ) { album in
+                model.duplicateCheckAlbum = album
+            }
+        }
         .navigationTitle("Destination")
         .toolbar {
             ToolbarItem(placement: .confirmationAction) {
@@ -92,5 +105,26 @@ struct DestinationView: View {
                 .disabled(model.source == nil || (model.destinationChoice == .newLibraryAlbum && model.newAlbumTitle.trimmingCharacters(in: .whitespaces).isEmpty))
             }
         }
+    }
+
+    private var destinationTitle: String {
+        switch model.destinationChoice {
+        case .newLibraryAlbum: return "New album in my library"
+        case .existing(let album): return album.title
+        }
+    }
+
+    private var selectedDestinationID: String? {
+        if case .existing(let album) = model.destinationChoice { return album.id }
+        return nil
+    }
+
+    private var destinationSections: [AlbumChooserSection] {
+        var sections = [AlbumChooserSection(title: "My albums", albums: model.libraryAlbums)]
+        let shared = model.writableSharedAlbums.filter { $0.id != model.source?.id }
+        if !shared.isEmpty {
+            sections.append(AlbumChooserSection(title: "Shared albums that accept apps", albums: shared))
+        }
+        return sections.filter { !$0.albums.isEmpty }
     }
 }

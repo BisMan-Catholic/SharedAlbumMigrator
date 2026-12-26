@@ -6,6 +6,7 @@ struct PlanView: View {
     @Environment(MigrationModel.self) private var model
     @State private var filter: Filter = .all
     @State private var searchText = ""
+    @AppStorage("planSortOrder") private var sortRaw = PlanSortOrder.oldestFirst.rawValue
 
     enum Filter: String, CaseIterable, Identifiable {
         case all = "All"
@@ -68,6 +69,18 @@ struct PlanView: View {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Stop") { model.cancelWork() }
                 }
+            } else if !model.planItems.isEmpty {
+                ToolbarItem(placement: .primaryAction) {
+                    Menu {
+                        Picker("Sort By", selection: $sortRaw) {
+                            ForEach(PlanSortOrder.allCases) { order in
+                                Text(order.label).tag(order.rawValue)
+                            }
+                        }
+                    } label: {
+                        Label("Sort", systemImage: "arrow.up.arrow.down")
+                    }
+                }
             }
         }
     }
@@ -103,7 +116,8 @@ struct PlanView: View {
             case .skipped: return !item.action.isTransfer
             }
         }
-        return PlanSearchIndex.filter(byTab, query: SearchQuery(searchText))
+        let order = PlanSortOrder(rawValue: sortRaw) ?? .oldestFirst
+        return order.sorted(PlanSearchIndex.filter(byTab, query: SearchQuery(searchText)))
     }
 }
 

@@ -6,6 +6,7 @@ struct SourceView: View {
     @Environment(MigrationModel.self) private var model
     @State private var searchText = ""
     @AppStorage("hideMigratedAlbums") private var hideMigrated = false
+    @AppStorage(AlbumSortOrder.storageKey) private var sortRaw = AlbumSortOrder.name.rawValue
     /// The album the person asked to delete, waiting for them to confirm.
     @State private var albumToDelete: AlbumInfo?
     /// An album Photos doesn't let the app delete, so the steps in Photos are shown.
@@ -15,7 +16,8 @@ struct SourceView: View {
     private var visibleAlbums: [AlbumInfo] {
         let query = SearchQuery(searchText)
         let matching = model.sharedAlbums.filter { query.matches($0.title) }
-        return model.migrated.list.filter(matching, id: \.id, hidingMigrated: hideMigrated)
+        let sorted = AlbumSortOrder(saved: sortRaw).sorted(matching, key: \.sortKey)
+        return model.migrated.list.filter(sorted, id: \.id, hidingMigrated: hideMigrated)
     }
 
     private var hiddenCount: Int {
@@ -106,9 +108,14 @@ struct SourceView: View {
             }
             ToolbarItem(placement: .primaryAction) {
                 Menu {
+                    Picker("Sort By", selection: $sortRaw) {
+                        ForEach(AlbumSortOrder.allCases) { order in
+                            Text(order.label).tag(order.rawValue)
+                        }
+                    }
                     Toggle("Hide Migrated Albums", isOn: $hideMigrated)
                 } label: {
-                    Label("Filter", systemImage: hideMigrated
+                    Label("Sort and Filter", systemImage: hideMigrated
                           ? "line.3.horizontal.decrease.circle.fill"
                           : "line.3.horizontal.decrease.circle")
                 }
@@ -189,7 +196,7 @@ struct AlbumRow: View {
                 .frame(width: 28)
             VStack(alignment: .leading, spacing: 2) {
                 Text(album.title)
-                Text(album.itemCount == 1 ? "1 item" : "\(album.itemCount) items")
+                Text(details)
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -209,5 +216,22 @@ struct AlbumRow: View {
             }
         }
         .contentShape(Rectangle())
+    }
+
+    /// "192 items · Jul 2019", or a range when the photos span several months.
+    private var details: String {
+        var parts = [album.itemCount == 1 ? "1 item" : "\(album.itemCount) items"]
+        if let span = Self.span(from: album.oldestItemDate, to: album.newestItemDate) {
+            parts.append(span)
+        }
+        return parts.joined(separator: " · ")
+    }
+
+    static func span(from oldest: Date?, to newest: Date?) -> String? {
+        guard let oldest, let newest else { return nil }
+        let style = Date.FormatStyle().month(.abbreviated).year()
+        let start = oldest.formatted(style)
+        let end = newest.formatted(style)
+        return start == end ? start : "\(start) – \(end)"
     }
 }

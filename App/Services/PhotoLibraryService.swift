@@ -22,6 +22,13 @@ struct AlbumInfo: Identifiable, Hashable, Sendable {
     /// Photos decides this per album; when it says no, the person deletes the
     /// album in Photos.
     var canDelete = false
+    /// When the album's newest and oldest items were taken, for sorting.
+    var newestItemDate: Date?
+    var oldestItemDate: Date?
+
+    var sortKey: AlbumSortKey {
+        AlbumSortKey(title: title, itemCount: itemCount, newestItemDate: newestItemDate, oldestItemDate: oldestItemDate)
+    }
 }
 
 enum PhotoLibraryError: LocalizedError {
@@ -87,10 +94,20 @@ struct PhotoLibraryService: Sendable {
                 itemCount: count,
                 kind: kind,
                 acceptsAppAdds: collection.canPerform(.addContent),
-                canDelete: collection.canPerform(.delete)
+                canDelete: collection.canPerform(.delete),
+                newestItemDate: count > 0 ? Self.edgeDate(in: collection, newest: true) : nil,
+                oldestItemDate: count > 0 ? Self.edgeDate(in: collection, newest: false) : nil
             ))
         }
         return result.sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
+    }
+
+    /// When the album's newest or oldest item was taken, fetching just that one item.
+    private static func edgeDate(in collection: PHAssetCollection, newest: Bool) -> Date? {
+        let options = PHFetchOptions()
+        options.sortDescriptors = [NSSortDescriptor(key: "creationDate", ascending: !newest)]
+        options.fetchLimit = 1
+        return PHAsset.fetchAssets(in: collection, options: options).firstObject?.creationDate
     }
 
     func collection(id: String) -> PHAssetCollection? {

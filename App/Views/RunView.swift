@@ -4,6 +4,7 @@ import SwiftUI
 /// Step 4: progress while moving, then the report and the last step in Photos.
 struct RunView: View {
     @Environment(MigrationModel.self) private var model
+    @State private var finishing = false
 
     var body: some View {
         List {
@@ -23,7 +24,16 @@ struct RunView: View {
                     MarkMigratedSection(album: source, report: report)
                 }
                 if model.destinationNeedsPhotosStep, let destination = model.resolvedDestination {
-                    FinishInPhotosSection(albumTitle: destination.title)
+                    FinishInPhotosSection(albumTitle: destination.title) {
+                        finishing = true
+                    }
+                }
+            }
+        }
+        .sheet(isPresented: $finishing) {
+            if let source = model.source {
+                NavigationStack {
+                    FinishView(source: source)
                 }
             }
         }
@@ -88,6 +98,29 @@ private struct ReportSections: View {
             }
         }
 
+        let sharedSize = report.sharedSizeEntries
+        if !sharedSize.isEmpty {
+            Section {
+                DisclosureGroup(sharedSize.count == 1 ? "1 item at the shared size" : "\(sharedSize.count) items at the shared size") {
+                    ForEach(sharedSize) { entry in
+                        HStack(spacing: 10) {
+                            AssetThumbnail(assetID: entry.sourceID, side: 44)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(entry.creationDate?.formatted(date: .abbreviated, time: .shortened) ?? "Unknown date")
+                                    .font(.subheadline)
+                                Text(entry.kind == .video ? "Video, up to 720p" : "Photo, up to 2048 pixels")
+                                    .font(.caption).foregroundStyle(.secondary)
+                            }
+                        }
+                    }
+                }
+            } header: {
+                Text("Low resolution")
+            } footer: {
+                Text("Your library doesn't have the originals of these, so they were copied at the shared album's size. If someone else added them, ask them to add the originals to the new shared album.")
+            }
+        }
+
         Section {
             ForEach(MigrationReport.notCarriedOver, id: \.self) { Text($0) }
         } header: {
@@ -143,6 +176,7 @@ private struct MarkMigratedSection: View {
 /// The last step, which only Photos can do: adding to the new shared album.
 private struct FinishInPhotosSection: View {
     let albumTitle: String
+    let onCheck: () -> Void
     @Environment(\.openURL) private var openURL
 
     var body: some View {
@@ -159,6 +193,7 @@ private struct FinishInPhotosSection: View {
             Text("4. Click Post. Photos uploads the originals at full resolution.")
             #endif
             Button("Open Photos") { PhotosApp.open(with: openURL) }
+            Button("Check and Clean Up…", action: onCheck)
         } header: {
             Text("Last step, in Photos")
         } footer: {

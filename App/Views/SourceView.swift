@@ -12,6 +12,10 @@ struct SourceView: View {
     /// An album Photos doesn't let the app delete, so the steps in Photos are shown.
     @State private var albumToDeleteInPhotos: AlbumInfo?
     @Environment(\.openURL) private var openURL
+    @State private var albumForNote: AlbumInfo?
+    @State private var noteText = ""
+    @State private var albumToFinish: AlbumInfo?
+    @State private var choosingQueue = false
 
     private var visibleAlbums: [AlbumInfo] {
         let query = SearchQuery(searchText)
@@ -95,6 +99,25 @@ struct SourceView: View {
         } message: { _ in
             Text("Photos doesn't let apps delete this album. \(PhotosApp.deleteSteps)")
         }
+        .alert(
+            "Note for \"\(albumForNote?.title ?? "")\"",
+            isPresented: Binding(get: { albumForNote != nil }, set: { if !$0 { albumForNote = nil } }),
+            presenting: albumForNote
+        ) { album in
+            TextField("Which new shared album it went into", text: $noteText)
+            Button("Save") { model.records.setNote(noteText, for: album) }
+            Button("Cancel", role: .cancel) {}
+        } message: { _ in
+            Text("Shown under the album in this list. Leave it empty to remove it.")
+        }
+        .sheet(item: $albumToFinish) { album in
+            NavigationStack {
+                FinishView(source: album)
+            }
+        }
+        .sheet(isPresented: $choosingQueue) {
+            QueuePickerView()
+        }
         .searchable(text: $searchText, prompt: "Search albums")
         .navigationTitle("Choose an album")
         .refreshable { await model.loadAlbums() }
@@ -105,6 +128,14 @@ struct SourceView: View {
                 } label: {
                     Label("Refresh", systemImage: "arrow.clockwise")
                 }
+            }
+            ToolbarItem(placement: .primaryAction) {
+                Button {
+                    choosingQueue = true
+                } label: {
+                    Label("Move Several", systemImage: "square.stack.3d.down.right")
+                }
+                .disabled(model.sharedAlbums.isEmpty || model.isWorking)
             }
             ToolbarItem(placement: .primaryAction) {
                 Menu {
@@ -128,12 +159,25 @@ struct SourceView: View {
             model.selectSource(album)
             model.path.append(.destination)
         } label: {
-            AlbumRow(album: album, isMigrated: model.migrated.isMigrated(album.id))
+            AlbumRow(album: album, isMigrated: model.migrated.isMigrated(album.id), record: model.records.record(for: album.id))
         }
         .buttonStyle(.plain)
         .disabled(model.deletingAlbumID == album.id)
         .contextMenu {
             migratedButton(for: album)
+            Button {
+                noteText = model.records.record(for: album.id)?.note ?? ""
+                albumForNote = album
+            } label: {
+                Label("Edit Note…", systemImage: "note.text")
+            }
+            if model.records.record(for: album.id)?.stagingAlbumID != nil {
+                Button {
+                    albumToFinish = album
+                } label: {
+                    Label("Finish in Photos…", systemImage: "checklist")
+                }
+            }
             Divider()
             Button(role: .destructive) {
                 if album.canDelete {
@@ -153,7 +197,7 @@ struct SourceView: View {
             if hiddenCount > 0 {
                 Text(hiddenCount == 1 ? "1 migrated album is hidden." : "\(hiddenCount) migrated albums are hidden.")
             }
-            Text("Pick the older album to move from. Photos doesn't tell apps which format an album uses, so every shared album is listed. In Photos, older albums show an Upgrade Shared Album option. Mark an album as migrated with a swipe or a right-click. Touch and hold an album, or right-click it, to delete it.")
+            Text("Pick the older album to move from. Photos doesn't tell apps which format an album uses, so every shared album is listed. In Photos, older albums show an Upgrade Shared Album option. Mark an album as migrated with a swipe or a right-click. Touch and hold an album, or right-click it, to add a note, finish it in Photos or delete it.")
         }
     }
 
@@ -188,6 +232,8 @@ struct SourceView: View {
 struct AlbumRow: View {
     let album: AlbumInfo
     var isMigrated = false
+    /// How far moving it got, and the person's note.
+    var record: AlbumRecord?
 
     var body: some View {
         HStack {
@@ -199,6 +245,16 @@ struct AlbumRow: View {
                 Text(details)
                     .font(.caption)
                     .foregroundStyle(.secondary)
+                if let progress = progressLine {
+                    Text(progress)
+                        .font(.caption)
+                        .foregroundStyle(record?.canResume == true ? Color.orange : Color.secondary)
+                }
+                if let note = record?.note {
+                    Label(note, systemImage: "note.text")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
             }
             Spacer()
             if isMigrated {
@@ -224,6 +280,16 @@ struct AlbumRow: View {
         if let span = Self.span(from: album.oldestItemDate, to: album.newestItemDate) {
             parts.append(span)
         }
+        return parts.joined(separator: " · ")
+    }
+
+    /// "212 of 340 moved · 37 at shared size", or "Stopped: …" for a move that
+    /// can be picked up again.
+    private var progressLine: String? {
+        guard let record, let progress = record.progressText else { return nil }
+        var parts = [record.canResume && record.moved < record.total ? "Stopped: \(progress)" : progress]
+        if record.atSharedSize > 0 { parts.append("\(record.atSharedSize) at shared size") }
+        if record.notMoved > 0 { parts.append("\(record.notMoved) not moved") }
         return parts.joined(separator: " · ")
     }
 

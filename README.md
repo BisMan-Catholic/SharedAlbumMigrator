@@ -44,6 +44,18 @@ Mark an album as migrated when a move finishes, or with a swipe or a right-click
 ### Delete old albums
 Touch and hold an old shared album, or right-click it, to delete it once it's moved. The app deletes it when Photos allows; otherwise it shows the steps in Photos.
 
+### Several albums at once
+Pick several albums with Move Several and they're moved one after another, each into its own album in your library. Matches to check can be left out for a later look.
+
+### Picks up where it stopped
+Each album shows how far it got, like "212 of 340 moved". A move that was stopped, or cut short when the app closed, carries on in the same library album next time, skipping what's already there.
+
+### Low-resolution leftovers
+The report lists the items that had no original in your library and stayed at the shared size, so you know which ones to ask the person who took them for.
+
+### Finish in Photos, then clean up
+For each album, the app shows the steps to add it to the new shared album in Photos, checks that every item made it there, and then deletes the album in your library (the photos stay). Add a note to any album, like which new shared album it went into.
+
 ### Skips duplicates
 Pick your new shared album and anything already in it is left out. Run it again
 after a stop and it carries on where it left off.

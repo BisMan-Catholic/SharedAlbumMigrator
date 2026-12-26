@@ -114,6 +114,19 @@ struct PhotoLibraryService: Sendable {
         PHAssetCollection.fetchAssetCollections(withLocalIdentifiers: [id], options: nil).firstObject
     }
 
+    /// A regular album in the person's library, if it still exists.
+    func libraryAlbum(id: String) -> AlbumInfo? {
+        guard let collection = collection(id: id), collection.assetCollectionSubtype == .albumRegular else { return nil }
+        return AlbumInfo(
+            id: collection.localIdentifier,
+            title: collection.localizedTitle ?? "Untitled album",
+            itemCount: PHAsset.fetchAssets(in: collection, options: nil).count,
+            kind: .library,
+            acceptsAppAdds: collection.canPerform(.addContent),
+            canDelete: collection.canPerform(.delete)
+        )
+    }
+
     /// Creates a regular album in the person's library.
     func createLibraryAlbum(title: String) async throws -> AlbumInfo {
         let placeholderID = ValueBox<String>()

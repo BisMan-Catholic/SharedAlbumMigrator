@@ -120,6 +120,7 @@ enum ScreenshotMode {
         for album in sharedAlbums where migratedIDs.contains(album.id) {
             model.migrated.mark(album)
         }
+        seedRecords(model)
 
         switch scene {
         case "destination":
@@ -139,6 +140,38 @@ enum ScreenshotMode {
         }
     }
 
+    /// Progress and notes shown in the album list: one move that stopped part
+    /// way, and finished ones for the migrated albums.
+    @MainActor
+    private static func seedRecords(_ model: MigrationModel) {
+        func staging(_ album: AlbumInfo) -> AlbumInfo {
+            AlbumInfo(id: "\(album.id)-staging", title: "\(album.title) (to share)", itemCount: album.itemCount, kind: .library, acceptsAppAdds: true)
+        }
+        func entries(_ outcomes: [(Int, ItemOutcome)]) -> [ReportEntry] {
+            var result: [ReportEntry] = []
+            for (count, outcome) in outcomes {
+                for _ in 0..<count {
+                    result.append(ReportEntry(sourceID: "seed-\(result.count)", kind: .photo, creationDate: nil, outcome: outcome))
+                }
+            }
+            return result
+        }
+        guard let grandma = sharedAlbums.first(where: { $0.id == "demo-grandma" }),
+              let christmas = sharedAlbums.first(where: { $0.id == "demo-christmas" }),
+              let recipes = sharedAlbums.first(where: { $0.id == "demo-recipes" }) else { return }
+
+        let stopped = MigrationReport(sourceAlbumTitle: grandma.title, destinationTitle: staging(grandma).title,
+                                      entries: entries([(180, .addedOriginal), (32, .addedSharedCopy), (104, .failed(reason: "Stopped before this item."))]),
+                                      wasCancelled: true)
+        model.records.finishRun(source: grandma, staging: staging(grandma), report: stopped)
+
+        let done = MigrationReport(sourceAlbumTitle: christmas.title, destinationTitle: staging(christmas).title,
+                                   entries: entries([(219, .addedOriginal), (29, .addedSharedCopy)]))
+        model.records.finishRun(source: christmas, staging: staging(christmas), report: done)
+        model.records.setNote("Went into Family Christmas", for: christmas)
+        model.records.setNote("Went into Family Recipes 2027", for: recipes)
+    }
+
     /// What a finished move looks like, without touching Photos.
     @MainActor
     static func finishRun(_ model: MigrationModel) {
@@ -148,6 +181,7 @@ enum ScreenshotMode {
         model.resolvedDestination = destination
         model.destinationChoice = .existing(destination)
         model.report = result
+        model.recordFinishedRun(source: source, destination: destination, report: result)
         model.applyAutoMark(source: source, destination: destination, report: result)
     }
 }

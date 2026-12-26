@@ -93,4 +93,45 @@ struct SharedAlbumMigratorTests {
         #expect(model.lastAutoMark == .turnedOff)
         #expect(!model.migrated.isMigrated("s"))
     }
+
+    @MainActor
+    @Test func anUnfinishedMoveIsPickedUpAgain() throws {
+        let suite = "SharedAlbumMigratorTests.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+
+        let source = AlbumInfo(id: "s", title: "Lake Trip", itemCount: 3, kind: .shared, acceptsAppAdds: false)
+        let staging = AlbumInfo(id: "lib", title: "Lake Trip (to share)", itemCount: 1, kind: .library, acceptsAppAdds: true)
+        let model = MigrationModel(defaults: defaults)
+        model.libraryAlbums = [staging]
+        model.records.startRun(source: source, staging: staging, total: 3)
+
+        // Opened again later: the store is read back, and the move carries on in the same album.
+        let reopened = MigrationModel(defaults: defaults)
+        reopened.libraryAlbums = [staging]
+        reopened.selectSource(source)
+        #expect(reopened.destinationChoice == .existing(staging))
+        #expect(reopened.records.record(for: "s")?.state == .running)
+    }
+
+    @MainActor
+    @Test func aFinishedMoveStartsANewAlbumNextTime() throws {
+        let suite = "SharedAlbumMigratorTests.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+
+        let source = AlbumInfo(id: "s", title: "Lake Trip", itemCount: 1, kind: .shared, acceptsAppAdds: false)
+        let staging = AlbumInfo(id: "lib", title: "Lake Trip (to share)", itemCount: 1, kind: .library, acceptsAppAdds: true)
+        let model = MigrationModel(defaults: defaults)
+        model.libraryAlbums = [staging]
+        let entry = ReportEntry(sourceID: "p1", kind: .photo, creationDate: nil, outcome: .addedOriginal)
+        let report = MigrationReport(sourceAlbumTitle: source.title, destinationTitle: staging.title, entries: [entry])
+        model.duplicateCheckAlbum = AlbumInfo(id: "new", title: "Family 2027", itemCount: 0, kind: .shared, acceptsAppAdds: false)
+        model.recordFinishedRun(source: source, destination: staging, report: report)
+        #expect(model.records.record(for: "s")?.note == "Going into Family 2027")
+
+        model.duplicateCheckAlbum = nil
+        model.selectSource(source)
+        #expect(model.destinationChoice == .newLibraryAlbum)
+    }
 }

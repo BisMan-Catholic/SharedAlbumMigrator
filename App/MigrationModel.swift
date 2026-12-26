@@ -22,6 +22,7 @@ final class MigrationModel {
         case plan
         case running
         case report
+        case queue
     }
 
     /// Navigation stack shown by `RootView`.
@@ -60,6 +61,14 @@ final class MigrationModel {
 
     /// Albums marked as migrated, saved on this device.
     let migrated: MigratedAlbumStore
+    /// Each album's progress, library album and note, saved on this device.
+    let records: AlbumRecordStore
+
+    // Queue
+    var queue: [QueueEntry] = []
+    /// In a queue, leave out matches to check rather than guess.
+    var queueLeavesOutChecks = true
+    var isQueueRunning = false
 
     /// A shared album being deleted, while Photos works.
     var deletingAlbumID: String?
@@ -67,14 +76,15 @@ final class MigrationModel {
     static let autoMarkKey = "autoMarkMigrated"
     @ObservationIgnored private let defaults: UserDefaults
 
-    @ObservationIgnored private var workTask: Task<Void, Never>?
-    @ObservationIgnored private let library = PhotoLibraryService()
-    @ObservationIgnored private let engine = MigrationEngine()
+    @ObservationIgnored var workTask: Task<Void, Never>?
+    @ObservationIgnored let library = PhotoLibraryService()
+    @ObservationIgnored let engine = MigrationEngine()
 
     init(defaults: UserDefaults? = nil) {
         let defaults = defaults ?? (ScreenshotMode.isActive ? ScreenshotMode.defaults : .standard)
         self.defaults = defaults
         migrated = MigratedAlbumStore(defaults: defaults)
+        records = AlbumRecordStore(defaults: defaults)
         autoMarkMigrated = defaults.object(forKey: Self.autoMarkKey) as? Bool ?? true
         if ScreenshotMode.isActive {
             ScreenshotMode.seed(self)
@@ -131,6 +141,19 @@ final class MigrationModel {
         planItems = []
         report = nil
         lastAutoMark = nil
+        // Carry on into the library album an unfinished move was using.
+        if let staging = resumableStagingAlbum(for: album) {
+            destinationChoice = .existing(staging)
+        } else if case .existing(let current) = destinationChoice, current.kind == .library {
+            destinationChoice = .newLibraryAlbum
+        }
+    }
+
+    /// The library album an unfinished move of this album was using, if it
+    /// still exists.
+    func resumableStagingAlbum(for album: AlbumInfo) -> AlbumInfo? {
+        guard let record = records.record(for: album.id), record.canResume, let id = record.stagingAlbumID else { return nil }
+        return libraryAlbums.first { $0.id == id }
     }
 
     // MARK: Delete
@@ -143,6 +166,7 @@ final class MigrationModel {
         do {
             try await library.deleteAlbum(id: album.id)
             migrated.unmark(album.id)
+            records.remove(album.id)
             if source == album { source = nil }
             if duplicateCheckAlbum == album { duplicateCheckAlbum = nil }
         } catch let error as PHPhotosError where error.code == .userCancelled {
@@ -236,6 +260,9 @@ final class MigrationModel {
                 self?.resolvedDestination = destination
                 // Once the new album exists, a second run should add to it rather than make another.
                 self?.destinationChoice = .existing(destination)
+                if destination.kind == .library {
+                    self?.records.startRun(source: source, staging: destination, total: PlanItem.countToMove(items))
+                }
 
                 let initial = MigrationReport(sourceAlbumTitle: source.title, destinationTitle: destination.title)
                 let destinationID = destination.id
@@ -250,12 +277,23 @@ final class MigrationModel {
                     inner.cancel()
                 }
                 self?.report = result
+                self?.recordFinishedRun(source: source, destination: destination, report: result)
                 self?.applyAutoMark(source: source, destination: destination, report: result)
             } catch {
                 self?.errorMessage = error.localizedDescription
             }
             self?.isWorking = false
             await self?.loadAlbums()
+        }
+    }
+
+    /// Saves how far the move got, and notes which new shared album it's for
+    /// when the person picked one to check for duplicates and has no note yet.
+    func recordFinishedRun(source: AlbumInfo, destination: AlbumInfo, report: MigrationReport) {
+        guard destination.kind == .library else { return }
+        records.finishRun(source: source, staging: destination, report: report)
+        if let shared = duplicateCheckAlbum, records.record(for: source.id)?.note == nil {
+            records.setNote("Going into \(shared.title)", for: source)
         }
     }
 
@@ -289,6 +327,7 @@ final class MigrationModel {
         lastAutoMark = nil
         resolvedDestination = nil
         errorMessage = nil
+        queue = []
         path = []
     }
 }

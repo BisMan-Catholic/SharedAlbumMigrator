@@ -18,6 +18,7 @@ struct RootView: View {
                 case .destination: DestinationView()
                 case .plan: PlanView()
                 case .running, .report: RunView()
+                case .queue: QueueView()
                 case .access: AccessView()
                 case .source: SourceView()
                 }

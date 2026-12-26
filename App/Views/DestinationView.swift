@@ -11,8 +11,14 @@ struct DestinationView: View {
         @Bindable var model = model
         Form {
             if let source = model.source {
-                Section("Moving from") {
-                    AlbumRow(album: source)
+                Section {
+                    AlbumRow(album: source, record: model.records.record(for: source.id))
+                } header: {
+                    Text("Moving from")
+                } footer: {
+                    if let staging = model.resumableStagingAlbum(for: source), model.destinationChoice == .existing(staging) {
+                        Text("This picks up where the last move stopped, in \"\(staging.title)\". Items already there are skipped.")
+                    }
                 }
             }
 
